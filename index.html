@@ -4,6 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <meta name="theme-color" content="#1a73e8">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Asistencia QR">
   <title>Control de Asistencia Escolar + QR</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -406,6 +413,7 @@
       <h1>Asistencia por Materia + QR</h1>
       <div class="user-bar">
         <span id="etiquetaDocente" class="user-pill"></span>
+        <button id="btnInstalarApp" type="button" class="btn-logout" style="display:none;" onclick="instalarPWA()">Instalar App</button>
         <button type="button" class="btn-logout" onclick="cerrarSesion()">Salir</button>
       </div>
     </header>
@@ -1547,6 +1555,41 @@
   function escaparHtml(str) {
     return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
+
+  /* ================= INSTALACIÓN PWA ================= */
+  let eventoInstalacionPWA = null;
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(err => {
+        console.warn('No se pudo registrar sw.js:', err);
+      });
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    eventoInstalacionPWA = e;
+    const btn = document.getElementById('btnInstalarApp');
+    if (btn) btn.style.display = 'inline-block';
+  });
+
+  async function instalarPWA() {
+    if (!eventoInstalacionPWA) return;
+    eventoInstalacionPWA.prompt();
+    const { outcome } = await eventoInstalacionPWA.userChoice;
+    if (outcome === 'accepted') {
+      document.getElementById('btnInstalarApp').style.display = 'none';
+      eventoInstalacionPWA = null;
+      mostrarToast('Instalando aplicación en tu pantalla de inicio...');
+    }
+  }
+
+  window.addEventListener('appinstalled', () => {
+    const btn = document.getElementById('btnInstalarApp');
+    if (btn) btn.style.display = 'none';
+    eventoInstalacionPWA = null;
+  });
 </script>
 </body>
 </html>

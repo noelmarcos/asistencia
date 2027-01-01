@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#1a73e8">
+  <title>Control de Asistencia Escolar + QR</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #1a73e8;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #202124;
+      --muted: #5f6368;
+      --border: #dadce0;
+      --presente: #188038;
+      --falta: #d93025;
+      --atraso: #e37400;
+      --super: #9334e6;
+      --licencia: #1967d2;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 84px; }
+
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 390px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px 20px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+    }
+    .login-title { margin: 0 0 4px 0; font-size: 1.25rem; color: var(--primary); text-align: center; }
+    .login-sub { margin: 0 0 18px 0; font-size: 0.86rem; color: var(--muted); text-align: center; }
+    .login-err {
+      background: #fce8e6;
+      color: #c5221f;
+      border: 1px solid #fad2cf;
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 0.85rem;
+      margin-bottom: 12px;
+      display: none;
+    }
+
+    .top-sticky {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 11px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 1.02rem; font-weight: 600; }
+    .user-bar { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; }
+    .user-pill {
+      background: rgba(255,255,255,0.18);
+      padding: 4px 9px;
+      border-radius: 14px;
+      font-weight: 500;
+    }
+    .btn-logout {
+      background: rgba(255,255,255,0.92);
+      color: var(--primary);
+      border: none;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tabs { display: flex; background: #fff; border-bottom: 1px solid var(--border); }
+    .tab-btn {
+      flex: 1;
+      padding: 11px 4px;
+      border: none;
+      background: transparent;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+    }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+    .container { max-width: 980px; margin: 14px auto; padding: 0 12px; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .grid-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    input[type="date"], input[type="time"], select, input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      background: #fff;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      padding: 9px 10px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .toggle-row input { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
+
+    .btn {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-sm { padding: 6px 10px; font-size: 0.76rem; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+    .btn-success { background: var(--presente); color: #fff; }
+    .btn-danger { background: var(--falta); color: #fff; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    #reader {
+      width: 100%;
+      max-width: 420px;
+      margin: 0 auto 12px auto;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #111;
+      min-height: 210px;
+    }
+
+    .scan-banner {
+      padding: 11px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      text-align: center;
+      display: none;
+    }
+    .scan-ok { background: #e6f4ea; color: #137333; border: 1px solid #ceead6; }
+    .scan-err { background: #fce8e6; color: #c5221f; border: 1px solid #fad2cf; }
+
+    .confirm-card {
+      background: #fff;
+      border: 2px solid var(--primary);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 14px rgba(26,115,232,0.16);
+      display: none;
+    }
+    .quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .chip {
+      background: #f1f3f4;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .scan-log-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.86rem;
+      gap: 8px;
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+      gap: 14px;
+    }
+    .qr-card {
+      background: #fff;
+      border: 1.5px solid #cfd8dc;
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .qr-card-header {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+    .qr-box { display: flex; justify-content: center; margin: 8px auto 10px auto; }
+    .qr-card-name { font-weight: 700; font-size: 0.95rem; margin-bottom: 2px; }
+    .qr-card-meta { font-size: 0.79rem; color: var(--muted); }
+
+    .student-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .student-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+    .student-name { font-weight: 600; font-size: 0.98rem; }
+    .student-meta { font-size: 0.78rem; color: var(--muted); }
+
+    .status-group {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .status-pill {
+      padding: 8px 4px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8f9fa;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .status-pill.sel-Presente { background: var(--presente); color: #fff; border-color: var(--presente); }
+    .status-pill.sel-Falta { background: var(--falta); color: #fff; border-color: var(--falta); }
+    .status-pill.sel-Atraso { background: var(--atraso); color: #fff; border-color: var(--atraso); }
+    .status-pill.sel-Super { background: var(--super); color: #fff; border-color: var(--super); }
+    .status-pill.sel-Licencia { background: var(--licencia); color: #fff; border-color: var(--licencia); }
+    .obs-input { font-size: 0.88rem !important; padding: 8px 10px !important; }
+
+    .save-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      justify-content: center;
+      z-index: 25;
+      box-shadow: 0 -2px 8px rgba(0,0,0,0.08);
+    }
+    .save-bar .btn { width: 100%; max-width: 420px; padding: 12px; font-size: 0.98rem; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .kpi strong { display: block; font-size: 1.35rem; }
+    .kpi span { font-size: 0.78rem; color: var(--muted); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f8f9fa; font-weight: 600; white-space: nowrap; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+    }
+    .b-Presente { background: var(--presente); }
+    .b-Falta { background: var(--falta); }
+    .b-Atraso { background: var(--atraso); }
+    .b-Super { background: var(--super); }
+    .b-Licencia { background: var(--licencia); }
+    .b-Inactivo { background: #70757a; }
+
+    .toast {
+      position: fixed;
+      top: 72px;
+      right: 16px;
+      background: #202124;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      display: none;
+      z-index: 40;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    .loader { text-align: center; padding: 24px; color: var(--muted); }
+    .actions-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+    @media (max-width: 520px) {
+      .status-pill { font-size: 0.67rem; padding: 8px 2px; }
+      .tab-btn { font-size: 0.7rem; padding: 10px 2px; }
+    }
+
+    @media print {
+      .top-sticky, .no-print, .save-bar { display: none !important; }
+      body { background: #fff; padding: 0; }
+      .section:not(.active) { display: none !important; }
+      .panel { border: none; padding: 0; }
+      .cards-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<!-- VISTA 1: LOGIN DOCENTE -->
+<div id="vistaLogin" class="login-wrap">
+  <div class="login-card">
+    <h1 class="login-title">Control de Asistencia</h1>
+    <p class="login-sub">Ingresa con tu usuario de docente</p>
+
+    <div id="loginError" class="login-err"></div>
+
+    <form onsubmit="enviarLogin(event)">
+      <div class="field">
+        <label for="loginUsuario">Usuario</label>
+        <input type="text" id="loginUsuario" autocomplete="username" placeholder="Ej. profe1" required>
+      </div>
+      <div class="field">
+        <label for="loginPin">PIN / Contraseña</label>
+        <input type="password" id="loginPin" autocomplete="current-password" placeholder="Ej. 1111" required>
+      </div>
+      <label class="toggle-row" style="margin:0 0 14px 0;">
+        <input type="checkbox" id="chkRecordar" checked>
+        <span>Mantener sesión abierta en este dispositivo</span>
+      </label>
+      <button id="btnLogin" type="submit" class="btn btn-primary" style="width:100%; padding:12px;">
+        Ingresar
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- VISTA 2: APLICACIÓN PRINCIPAL -->
+<div id="vistaApp" style="display:none;">
+  <div class="top-sticky no-print">
+    <header>
+      <h1>Asistencia por Materia + QR</h1>
+      <div class="user-bar">
+        <span id="etiquetaDocente" class="user-pill"></span>
+        <button type="button" class="btn-logout" onclick="cerrarSesion()">Salir</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab-btn active" onclick="cambiarTab('escaner', this)">Escanear QR</button>
+      <button class="tab-btn" onclick="cambiarTab('registro', this)">Lista Manual</button>
+      <button class="tab-btn" onclick="cambiarTab('carnets', this)">Alumnos y QR</button>
+      <button class="tab-btn" onclick="cambiarTab('reportes', this)">Reportes</button>
+      <button id="tabDocentes" class="tab-btn" style="display:none;" onclick="cambiarTab('docentes', this)">Docentes</button>
+    </nav>
+  </div>
+
+  <main class="container">
+    <!-- PESTAÑA 1: ESCÁNER QR POR MATERIA -->
+    <section id="sec-escaner" class="section active">
+      <div class="panel">
+        <div class="grid-controls">
+          <div>
+            <label for="fechaQR">Fecha</label>
+            <input type="date" id="fechaQR">
+          </div>
+          <div>
+            <label for="materiaQR">Materia</label>
+            <select id="materiaQR"></select>
+          </div>
+          <div>
+            <label for="modoQR">Estado al escanear</label>
+            <select id="modoQR" onchange="actualizarControlesHora()">
+              <option value="AUTO" selected>Automático por hora</option>
+              <option value="Presente">Fijo: Presente</option>
+              <option value="Atraso">Fijo: Atraso</option>
+              <option value="Super Atraso">Fijo: Super Atraso</option>
+              <option value="Licencia">Fijo: Licencia</option>
+            </select>
+          </div>
+          <div id="wrapHoraPuntual">
+            <label for="horaLimitePresente">Puntual hasta</label>
+            <input type="time" id="horaLimitePresente" value="08:05">
+          </div>
+          <div id="wrapHoraAtraso">
+            <label for="horaLimiteAtraso">Atraso hasta (luego S. Atraso)</label>
+            <input type="time" id="horaLimiteAtraso" value="08:20">
+          </div>
+        </div>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="chkConfirmarObs" checked>
+          <span>Confirmar estado y agregar observaciones al leer cada QR</span>
+        </label>
+
+        <div class="actions-row" style="justify-content:center; margin-top:12px;">
+          <button id="btnIniciarCam" class="btn btn-primary" onclick="iniciarEscaner()">Activar Cámara</button>
+          <button id="btnDetenerCam" class="btn btn-outline" onclick="detenerEscaner()" style="display:none;">Detener Cámara</button>
+          <label class="btn btn-outline" style="margin:0; cursor:pointer;">
+            Escanear desde Foto
+            <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="escanearDesdeFoto(this)">
+          </label>
+        </div>
+      </div>
+
+      <div id="scanBanner" class="scan-banner"></div>
+
+      <div id="panelConfirmarQR" class="confirm-card">
+        <div class="student-header" style="margin-bottom:6px;">
+          <div>
+            <div id="confNombre" class="student-name" style="font-size:1.05rem;"></div>
+            <div id="confMeta" class="student-meta"></div>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="cerrarPanelConfirmacion()">Cerrar</button>
+        </div>
+
+        <div id="confEstados" class="status-group" style="margin-top:10px;"></div>
+
+        <label for="confObs">Observaciones</label>
+        <input type="text" id="confObs" class="obs-input" placeholder="Ej. Sin uniforme, sin tarea, justificativo...">
+
+        <div class="quick-chips">
+          <button type="button" class="chip" onclick="agregarChipObs('Sin uniforme')">+ Sin uniforme</button>
+          <button type="button" class="chip" onclick="agregarChipObs('Sin tarea')">+ Sin tarea</button>
+          <button type="button" class="chip" onclick="agregarChipObs('Trajo justificativo')">+ Trajo justificativo</button>
+          <button type="button" class="chip" onclick="agregarChipObs('Permiso dirección')">+ Permiso dirección</button>
+        </div>
+
+        <div class="actions-row">
+          <button id="btnConfirmarQR" class="btn btn-success" style="flex:1;" onclick="guardarConfirmacionQR()">
+            Guardar Registro
+          </button>
+        </div>
+      </div>
+
+      <div class="panel" style="text-align:center;">
+        <div id="reader"></div>
+        <div id="reader-file" style="display:none;"></div>
+        <div style="font-size:0.82rem; color:var(--muted);">
+          Apunta la cámara trasera al carnet QR del estudiante.
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="grid-controls">
+          <div>
+            <label for="cursoCierre">Cierre de clase (curso)</label>
+            <select id="cursoCierre">
+              <option value="TODOS">Todos mis cursos</option>
+            </select>
+          </div>
+          <div>
+            <button class="btn btn-danger" style="width:100%;" onclick="cerrarAsistenciaConFaltas()">
+              Marcar no escaneados como Falta
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h4 style="margin:0 0 8px 0;">Escaneos recientes de esta sesión</h4>
+        <div id="historialEscaneos" style="font-size:0.86rem; color:var(--muted);">
+          Aún no se ha escaneado ningún código QR.
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 2: REGISTRO MANUAL POR MATERIA -->
+    <section id="sec-registro" class="section">
+      <div class="panel">
+        <div class="grid-controls">
+          <div>
+            <label for="fechaRegistro">Fecha</label>
+            <input type="date" id="fechaRegistro" onchange="cargarAsistenciaDia()">
+          </div>
+          <div>
+            <label for="materiaReg">Materia</label>
+            <select id="materiaReg" onchange="cargarAsistenciaDia()"></select>
+          </div>
+          <div>
+            <label for="filtroCursoReg">Curso</label>
+            <select id="filtroCursoReg" onchange="renderizarListaEstudiantes()">
+              <option value="TODOS">Todos mis cursos</option>
+            </select>
+          </div>
+          <div>
+            <button class="btn btn-outline" style="width:100%" onclick="marcarTodosPresente()">
+              Todos Presente
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="listaEstudiantes" class="loader">Cargando estudiantes...</div>
+
+      <div class="save-bar" id="barraGuardar" style="display:none;">
+        <button id="btnGuardar" class="btn btn-primary" onclick="guardarDia()">Guardar Asistencia</button>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 3: ALUMNOS Y CARNETS QR -->
+    <section id="sec-carnets" class="section">
+      <div class="panel no-print">
+        <h4 style="margin:0 0 10px 0;">Registrar nuevo estudiante (crea QR automático)</h4>
+        <div class="grid-controls">
+          <div>
+            <label for="nuevoEstNombre">Nombre completo</label>
+            <input type="text" id="nuevoEstNombre" placeholder="Ej. Juan Pérez Condori">
+          </div>
+          <div>
+            <label for="nuevoEstCurso">Curso</label>
+            <input type="text" id="nuevoEstCurso" list="listaCursosSug" placeholder="Ej. 1ro Secundaria">
+            <datalist id="listaCursosSug"></datalist>
+          </div>
+          <div>
+            <button id="btnCrearEst" class="btn btn-success" style="width:100%;" onclick="crearNuevoEstudiante()">
+              + Agregar y Crear QR
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel no-print">
+        <div class="grid-controls">
+          <div>
+            <label for="filtroCursoQR">Filtrar carnets por curso</label>
+            <select id="filtroCursoQR" onchange="renderizarCarnets()">
+              <option value="TODOS">Todos mis cursos</option>
+            </select>
+          </div>
+          <div>
+            <button class="btn btn-primary" style="width:100%;" onclick="window.print()">
+              Imprimir Carnets / Guardar PDF
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="contenedorCarnets" class="cards-grid"></div>
+    </section>
+
+    <!-- PESTAÑA 4: REPORTES CON FILTRO DE MATERIA -->
+    <section id="sec-reportes" class="section">
+      <div class="panel no-print">
+        <div class="grid-controls">
+          <div>
+            <label for="tipoReporte">Período</label>
+            <select id="tipoReporte">
+              <option value="diario">Diario</option>
+              <option value="semanal">Semanal (Lun - Dom)</option>
+              <option value="mensual" selected>Mensual</option>
+              <option value="anual">Anual</option>
+            </select>
+          </div>
+          <div>
+            <label for="fechaReporte">Fecha de referencia</label>
+            <input type="date" id="fechaReporte">
+          </div>
+          <div>
+            <label for="filtroMateriaRep">Materia</label>
+            <select id="filtroMateriaRep">
+              <option value="TODAS">Todas mis materias</option>
+            </select>
+          </div>
+          <div>
+            <label for="filtroCursoRep">Curso</label>
+            <select id="filtroCursoRep" onchange="actualizarSelectEstudiantesRep()">
+              <option value="TODOS">Todos mis cursos</option>
+            </select>
+          </div>
+          <div>
+            <label for="filtroEstRep">Estudiante</label>
+            <select id="filtroEstRep">
+              <option value="TODOS">Todos los estudiantes</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions-row">
+          <button class="btn btn-primary" onclick="consultarReporte()">Generar Reporte</button>
+          <button class="btn btn-outline" onclick="window.print()">Imprimir / PDF</button>
+          <button class="btn btn-success" onclick="exportarCSV()">Descargar Excel (CSV)</button>
+        </div>
+      </div>
+
+      <div id="contenedorReporte">
+        <div class="panel" style="text-align:center; color:#5f6368;">
+          Selecciona el período y la materia, luego presiona <strong>Generar Reporte</strong>.
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 5: GESTIÓN DE DOCENTES (SOLO ADMIN) -->
+    <section id="sec-docentes" class="section">
+      <div class="panel">
+        <h4 style="margin:0 0 10px 0;">Crear nuevo usuario docente</h4>
+        <div class="grid-controls">
+          <div>
+            <label for="docUsuario">Usuario (sin espacios)</label>
+            <input type="text" id="docUsuario" placeholder="Ej. profe.maria">
+          </div>
+          <div>
+            <label for="docNombre">Nombre completo</label>
+            <input type="text" id="docNombre" placeholder="Ej. Prof. María López">
+          </div>
+          <div>
+            <label for="docPin">PIN / Contraseña</label>
+            <input type="text" id="docPin" placeholder="Ej. 2026">
+          </div>
+          <div>
+            <label for="docRol">Rol</label>
+            <select id="docRol">
+              <option value="Docente">Docente</option>
+              <option value="Admin">Admin</option>
+            </select>
+          </div>
+          <div>
+            <label for="docCursos">Cursos asignados (o TODOS)</label>
+            <input type="text" id="docCursos" value="TODOS" placeholder="Ej. 1ro Secundaria, 2do Secundaria">
+          </div>
+          <div>
+            <label for="docMaterias">Materias asignadas (o TODAS)</label>
+            <input type="text" id="docMaterias" placeholder="Ej. Lenguaje, Literatura">
+          </div>
+          <div>
+            <button id="btnCrearDoc" class="btn btn-success" style="width:100%;" onclick="crearNuevoDocente()">
+              + Crear Docente
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h4 style="margin:0 0 8px 0;">Usuarios registrados</h4>
+        <div id="tablaDocentes" class="table-wrap"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  // =========================================================================
+  // PEGA AQUÍ LA URL DE TU APLICACIÓN WEB DE GOOGLE APPS SCRIPT (terminada en /exec)
+  // =========================================================================
+  const API_URL = 'https://script.google.com/macros/s/AKfycbzTmZn7WUGldV1AYEX0KY8F6qbejVeM_iBi2YwTkU-0oB5cE9gmsF2VA0u6YyGsT5xlgA/exec';
+
+  const STORAGE_KEY = 'asistencia_qr_externa_v1';
+  const ESTADOS = [
+    { valor: 'Presente', corto: 'Presente', clase: 'sel-Presente' },
+    { valor: 'Falta', corto: 'Falta', clase: 'sel-Falta' },
+    { valor: 'Atraso', corto: 'Atraso', clase: 'sel-Atraso' },
+    { valor: 'Super Atraso', corto: 'S. Atraso', clase: 'sel-Super' },
+    { valor: 'Licencia', corto: 'Licencia', clase: 'sel-Licencia' }
+  ];
+
+  let credenciales = null;
+  let docenteActual = null;
+  let listaDocentes = [];
+  let estudiantes = [];
+  let materiasDisponibles = [];
+  let estadoActual = {};
+  let ultimoReporte = null;
+  let html5QrCode = null;
+  let camaraActiva = false;
+  let ultimosEscaneos = {};
+  let logEscaneos = [];
+  let escaneoPendiente = null;
+
+  /**
+   * Cliente HTTP para comunicarse con Google Apps Script sin errores CORS.
+   */
+  async function llamarAPI(accion, parametros = {}) {
+    if (!API_URL || API_URL.includes('PEGA_AQUI')) {
+      throw new Error('Falta configurar API_URL dentro de index.html con tu enlace terminado en /exec.');
+    }
+
+    const resp = await fetch(API_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ accion, ...parametros })
+    });
+
+    if (!resp.ok) {
+      throw new Error(`Error HTTP ${resp.status} al conectar con Google Sheets.`);
+    }
+
+    const texto = await resp.text();
+    try {
+      return JSON.parse(texto);
+    } catch (e) {
+      throw new Error('Respuesta inválida del servidor. Verifica que la implementación esté en "Cualquier persona" y terminada en /exec.');
+    }
+  }
+
+  window.onload = function () {
+    const guardadas = leerSesionLocal();
+    if (guardadas && guardadas.usuario && guardadas.pin) {
+      document.getElementById('loginUsuario').value = guardadas.usuario;
+      document.getElementById('loginPin').value = guardadas.pin;
+      autenticar(guardadas.usuario, guardadas.pin, true, true);
+    }
+  };
+
+  function leerSesionLocal() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function guardarSesionLocal(cred) {
+    try {
+      if (cred) localStorage.setItem(STORAGE_KEY, JSON.stringify(cred));
+      else localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {}
+  }
+
+  function enviarLogin(ev) {
+    ev.preventDefault();
+    const usuario = document.getElementById('loginUsuario').value.trim();
+    const pin = document.getElementById('loginPin').value.trim();
+    const recordar = document.getElementById('chkRecordar').checked;
+    autenticar(usuario, pin, recordar, false);
+  }
+
+  async function autenticar(usuario, pin, recordar, silencioso) {
+    const btn = document.getElementById('btnLogin');
+    const errBox = document.getElementById('loginError');
+    errBox.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Verificando...';
+
+    try {
+      const res = await llamarAPI('iniciarSesion', { usuario, pin });
+      if (!res.ok) {
+        guardarSesionLocal(null);
+        if (!silencioso) {
+          errBox.textContent = res.mensaje;
+          errBox.style.display = 'block';
+        }
+        return;
+      }
+
+      credenciales = { usuario, pin };
+      docenteActual = res.docente;
+      listaDocentes = res.docentes || [];
+      if (recordar) guardarSesionLocal(credenciales);
+      else guardarSesionLocal(null);
+
+      document.getElementById('etiquetaDocente').textContent =
+        `${docenteActual.nombre} (${docenteActual.rol})`;
+      document.getElementById('tabDocentes').style.display =
+        docenteActual.rol === 'Admin' ? 'block' : 'none';
+
+      document.getElementById('vistaLogin').style.display = 'none';
+      document.getElementById('vistaApp').style.display = 'block';
+
+      aplicarDatosIniciales(res.datos, true);
+      if (docenteActual.rol === 'Admin') renderizarDocentes();
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Ingresar';
+    }
+  }
+
+  function cerrarSesion() {
+    if (camaraActiva) detenerEscaner();
+    credenciales = null;
+    docenteActual = null;
+    estudiantes = [];
+    materiasDisponibles = [];
+    logEscaneos = [];
+    ultimoReporte = null;
+    guardarSesionLocal(null);
+
+    document.getElementById('loginPin').value = '';
+    document.getElementById('vistaApp').style.display = 'none';
+    document.getElementById('vistaLogin').style.display = 'flex';
+  }
+
+  function aplicarDatosIniciales(res, fijarFechas) {
+    estudiantes = res.estudiantes || [];
+    materiasDisponibles = res.materias && res.materias.length ? res.materias : ['General'];
+
+    if (fijarFechas) {
+      document.getElementById('fechaQR').value = res.hoy;
+      document.getElementById('fechaRegistro').value = res.hoy;
+      document.getElementById('fechaReporte').value = res.hoy;
+    }
+
+    ['cursoCierre', 'filtroCursoReg', 'filtroCursoQR', 'filtroCursoRep'].forEach(id => {
+      llenarSelectCursos(id, res.cursos || []);
+    });
+
+    llenarSelectMaterias('materiaQR', materiasDisponibles, false);
+    llenarSelectMaterias('materiaReg', materiasDisponibles, false);
+    llenarSelectMaterias('filtroMateriaRep', materiasDisponibles, true);
+
+    const dl = document.getElementById('listaCursosSug');
+    dl.innerHTML = (res.cursos || []).map(c => `<option value="${escaparHtml(c)}">`).join('');
+
+    actualizarSelectEstudiantesRep();
+    cargarAsistenciaDia();
+    if (document.getElementById('sec-carnets').classList.contains('active')) {
+      renderizarCarnets();
+    }
+  }
+
+  function llenarSelectCursos(selectId, cursos) {
+    const sel = document.getElementById(selectId);
+    const prev = sel.value;
+    sel.innerHTML = '<option value="TODOS">Todos mis cursos</option>';
+    cursos.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = c;
+      sel.appendChild(opt);
+    });
+    if (cursos.includes(prev)) sel.value = prev;
+  }
+
+  function llenarSelectMaterias(selectId, materias, incluirTodas) {
+    const sel = document.getElementById(selectId);
+    const prev = sel.value;
+    sel.innerHTML = incluirTodas ? '<option value="TODAS">Todas mis materias</option>' : '';
+    materias.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m;
+      opt.textContent = m;
+      sel.appendChild(opt);
+    });
+    if (materias.includes(prev) || (incluirTodas && prev === 'TODAS')) {
+      sel.value = prev;
+    }
+  }
+
+  function actualizarSelectEstudiantesRep() {
+    const curso = document.getElementById('filtroCursoRep').value;
+    const sel = document.getElementById('filtroEstRep');
+    sel.innerHTML = '<option value="TODOS">Todos los estudiantes</option>';
+    estudiantes
+      .filter(e => curso === 'TODOS' || e.curso === curso)
+      .forEach(e => {
+        const opt = document.createElement('option');
+        opt.value = e.id;
+        opt.textContent = `${e.nombre} (${e.curso})`;
+        sel.appendChild(opt);
+      });
+  }
+
+  function cambiarTab(tab, btn) {
+    if (tab !== 'escaner' && camaraActiva) detenerEscaner();
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('sec-' + tab).classList.add('active');
+    document.getElementById('barraGuardar').style.display = tab === 'registro' ? 'flex' : 'none';
+
+    if (tab === 'registro') cargarAsistenciaDia();
+    if (tab === 'carnets') renderizarCarnets();
+    if (tab === 'docentes') renderizarDocentes();
+  }
+
+  /* ================= GESTIÓN DE DOCENTES (ADMIN) ================= */
+  async function crearNuevoDocente() {
+    const nuevo = {
+      usuario: document.getElementById('docUsuario').value.trim(),
+      nombre: document.getElementById('docNombre').value.trim(),
+      pin: document.getElementById('docPin').value.trim(),
+      rol: document.getElementById('docRol').value,
+      cursos: document.getElementById('docCursos').value.trim() || 'TODOS',
+      materias: document.getElementById('docMaterias').value.trim() || 'General'
+    };
+
+    const btn = document.getElementById('btnCrearDoc');
+    btn.disabled = true;
+    btn.textContent = 'Creando...';
+
+    try {
+      const res = await llamarAPI('agregarDocente', { credenciales, nuevo });
+      mostrarToast(res.mensaje);
+      if (res.ok) {
+        listaDocentes = res.docentes;
+        if (res.datos) aplicarDatosIniciales(res.datos, false);
+        document.getElementById('docUsuario').value = '';
+        document.getElementById('docNombre').value = '';
+        document.getElementById('docPin').value = '';
+        document.getElementById('docMaterias').value = '';
+        renderizarDocentes();
+      }
+    } catch (err) {
+      mostrarToast('Error: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '+ Crear Docente';
+    }
+  }
+
+  async function alternarEstadoDocente(usuarioObjetivo, estadoActualDoc) {
+    const nuevoEstado = estadoActualDoc.toLowerCase() === 'activo' ? 'Inactivo' : 'Activo';
+    try {
+      const res = await llamarAPI('cambiarEstadoDocente', { credenciales, usuarioObjetivo, nuevoEstado });
+      mostrarToast(res.mensaje);
+      if (res.ok) {
+        listaDocentes = res.docentes;
+        renderizarDocentes();
+      }
+    } catch (err) {
+      mostrarToast('Error: ' + err.message);
+    }
+  }
+
+  function renderizarDocentes() {
+    const cont = document.getElementById('tablaDocentes');
+    if (!listaDocentes.length) {
+      cont.innerHTML = '<div style="color:var(--muted);">No hay usuarios cargados.</div>';
+      return;
+    }
+    cont.innerHTML = `
+      <table>
+        <thead>
+          <tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Cursos</th><th>Materias</th><th>Estado</th><th>Acción</th></tr>
+        </thead>
+        <tbody>
+          ${listaDocentes.map(d => {
+            const esActivo = d.estado.toLowerCase() === 'activo';
+            const esYo = docenteActual && d.usuario.toLowerCase() === docenteActual.usuario.toLowerCase();
+            return `
+              <tr>
+                <td><strong>${escaparHtml(d.usuario)}</strong></td>
+                <td>${escaparHtml(d.nombre)}</td>
+                <td>${escaparHtml(d.rol)}</td>
+                <td>${escaparHtml(d.cursos)}</td>
+                <td>${escaparHtml(d.materias)}</td>
+                <td><span class="badge ${esActivo ? 'b-Presente' : 'b-Inactivo'}">${escaparHtml(d.estado)}</span></td>
+                <td>
+                  ${esYo
+                    ? '<span style="color:var(--muted); font-size:0.78rem;">Tu cuenta</span>'
+                    : `<button type="button" class="btn btn-outline btn-sm"
+                        onclick="alternarEstadoDocente('${escaparHtml(d.usuario)}', '${escaparHtml(d.estado)}')">
+                        ${esActivo ? 'Desactivar' : 'Activar'}
+                      </button>`}
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  /* ================= ESCÁNER QR POR MATERIA ================= */
+  function actualizarControlesHora() {
+    const esAuto = document.getElementById('modoQR').value === 'AUTO';
+    document.getElementById('wrapHoraPuntual').style.display = esAuto ? 'block' : 'none';
+    document.getElementById('wrapHoraAtraso').style.display = esAuto ? 'block' : 'none';
+  }
+
+  function iniciarEscaner() {
+    if (camaraActiva) return;
+    if (!html5QrCode) html5QrCode = new Html5Qrcode('reader');
+
+    html5QrCode.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 220, height: 220 } },
+      textoQR => procesarCodigoQR(textoQR),
+      () => {}
+    ).then(() => {
+      camaraActiva = true;
+      document.getElementById('btnIniciarCam').style.display = 'none';
+      document.getElementById('btnDetenerCam').style.display = 'inline-flex';
+      document.getElementById('scanBanner').style.display = 'none';
+    }).catch(err => {
+      mostrarBannerScan('No se pudo abrir la cámara en vivo (' + err + '). Revisa el permiso de cámara del navegador.', false);
+    });
+  }
+
+  function detenerEscaner() {
+    if (!html5QrCode || !camaraActiva) return;
+    html5QrCode.stop().then(() => {
+      camaraActiva = false;
+      document.getElementById('btnIniciarCam').style.display = 'inline-flex';
+      document.getElementById('btnDetenerCam').style.display = 'none';
+    }).catch(() => {});
+  }
+
+  function escanearDesdeFoto(input) {
+    if (!input.files || !input.files[0]) return;
+    const scannerFoto = new Html5Qrcode('reader-file');
+    scannerFoto.scanFile(input.files[0], false)
+      .then(textoQR => {
+        procesarCodigoQR(textoQR);
+        input.value = '';
+      })
+      .catch(() => {
+        mostrarBannerScan('No se detectó un código QR nítido en la foto.', false);
+        input.value = '';
+      });
+  }
+
+  function calcularEstadoPorHora() {
+    const modo = document.getElementById('modoQR').value;
+    if (modo !== 'AUTO') return modo;
+
+    const ahora = new Date();
+    const hhmm = String(ahora.getHours()).padStart(2, '0') + ':' + String(ahora.getMinutes()).padStart(2, '0');
+    const limPresente = document.getElementById('horaLimitePresente').value || '08:05';
+    const limAtraso = document.getElementById('horaLimiteAtraso').value || '08:20';
+
+    if (hhmm <= limPresente) return 'Presente';
+    if (hhmm <= limAtraso) return 'Atraso';
+    return 'Super Atraso';
+  }
+
+  function procesarCodigoQR(codigoCrudo) {
+    const id = String(codigoCrudo || '').trim();
+    if (!id) return;
+
+    const materia = document.getElementById('materiaQR').value || 'General';
+    const claveCooldown = id + '|' + materia;
+    const ahoraMs = Date.now();
+    if (ultimosEscaneos[claveCooldown] && (ahoraMs - ultimosEscaneos[claveCooldown] < 4000)) return;
+    ultimosEscaneos[claveCooldown] = ahoraMs;
+
+    reproducirBeep();
+    if (navigator.vibrate) navigator.vibrate(120);
+
+    const estadoSugerido = calcularEstadoPorHora();
+    const pedirObs = document.getElementById('chkConfirmarObs').checked;
+
+    if (pedirObs) {
+      const est = estudiantes.find(e => e.id.toUpperCase() === id.toUpperCase());
+      if (!est) {
+        mostrarBannerScan(`QR "${id}" no encontrado entre tus estudiantes asignados.`, false);
+        return;
+      }
+      abrirPanelConfirmacion(est, materia, estadoSugerido, '');
+      return;
+    }
+
+    enviarRegistroQR(id, materia, estadoSugerido, '');
+  }
+
+  function abrirPanelConfirmacion(est, materia, estadoInicial, obsInicial) {
+    escaneoPendiente = {
+      id: est.id,
+      nombre: est.nombre,
+      curso: est.curso,
+      materia: materia || document.getElementById('materiaQR').value || 'General',
+      estado: estadoInicial
+    };
+    document.getElementById('confNombre').textContent = est.nombre;
+    document.getElementById('confMeta').textContent = `${est.curso} · ${escaneoPendiente.materia} · ${est.id}`;
+    document.getElementById('confObs').value = obsInicial || '';
+    renderizarBotonesConfirmacion();
+
+    const panel = document.getElementById('panelConfirmarQR');
+    panel.style.display = 'block';
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function renderizarBotonesConfirmacion() {
+    document.getElementById('confEstados').innerHTML = ESTADOS.map(st => {
+      const activo = escaneoPendiente && escaneoPendiente.estado === st.valor ? st.clase : '';
+      return `<button type="button" class="status-pill ${activo}"
+        onclick="seleccionarEstadoConf('${st.valor}')">${st.corto}</button>`;
+    }).join('');
+  }
+
+  function seleccionarEstadoConf(estado) {
+    if (!escaneoPendiente) return;
+    escaneoPendiente.estado = estado;
+    renderizarBotonesConfirmacion();
+  }
+
+  function agregarChipObs(texto) {
+    const input = document.getElementById('confObs');
+    const actual = input.value.trim();
+    input.value = actual ? `${actual}; ${texto}` : texto;
+    input.focus();
+  }
+
+  function cerrarPanelConfirmacion() {
+    escaneoPendiente = null;
+    document.getElementById('panelConfirmarQR').style.display = 'none';
+  }
+
+  async function guardarConfirmacionQR() {
+    if (!escaneoPendiente) return;
+    const obs = document.getElementById('confObs').value.trim();
+    const btn = document.getElementById('btnConfirmarQR');
+    btn.disabled = true;
+    btn.textContent = 'Guardando...';
+
+    await enviarRegistroQR(escaneoPendiente.id, escaneoPendiente.materia, escaneoPendiente.estado, obs);
+    btn.disabled = false;
+    btn.textContent = 'Guardar Registro';
+    cerrarPanelConfirmacion();
+  }
+
+  async function enviarRegistroQR(idLeido, materia, estado, observaciones) {
+    const fechaStr = document.getElementById('fechaQR').value;
+    mostrarBannerScan(`Guardando ${idLeido} en ${materia}...`, true);
+
+    try {
+      const res = await llamarAPI('registrarPorQR', {
+        credenciales, fechaStr, materia, idLeido, estado, observaciones
+      });
+      if (!res.ok) {
+        mostrarBannerScan(res.mensaje, false);
+        return;
+      }
+      mostrarBannerScan(res.mensaje, true);
+      const idxPrev = logEscaneos.findIndex(item => item.id === res.id && item.materia === res.materia);
+      if (idxPrev >= 0) logEscaneos.splice(idxPrev, 1);
+      logEscaneos.unshift(res);
+      renderizarLogEscaneos();
+    } catch (err) {
+      mostrarBannerScan('Error: ' + err.message, false);
+    }
+  }
+
+  function editarDesdeLog(indice) {
+    const item = logEscaneos[indice];
+    if (!item) return;
+    abrirPanelConfirmacion(
+      { id: item.id, nombre: item.estudiante, curso: item.curso },
+      item.materia,
+      item.estado,
+      item.observaciones && item.observaciones.startsWith('Ingreso QR (') ? '' : item.observaciones
+    );
+  }
+
+  function renderizarLogEscaneos() {
+    const cont = document.getElementById('historialEscaneos');
+    const badgeClase = est => est === 'Super Atraso' ? 'b-Super' : 'b-' + est;
+    cont.innerHTML = logEscaneos.slice(0, 30).map((item, idx) => `
+      <div class="scan-log-item">
+        <div style="flex:1;">
+          <strong>${escaparHtml(item.estudiante)}</strong>
+          <div style="font-size:0.76rem; color:var(--muted);">
+            ${escaparHtml(item.materia)} · ${escaparHtml(item.curso)} · ${item.hora} · ${escaparHtml(item.observaciones || '-')}
+          </div>
+        </div>
+        <span class="badge ${badgeClase(item.estado)}">${escaparHtml(item.estado)}</span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="editarDesdeLog(${idx})">Obs.</button>
+      </div>
+    `).join('');
+  }
+
+  async function cerrarAsistenciaConFaltas() {
+    const fechaStr = document.getElementById('fechaQR').value;
+    const materia = document.getElementById('materiaQR').value || 'General';
+    const cursoFiltro = document.getElementById('cursoCierre').value;
+    const textoCurso = cursoFiltro === 'TODOS' ? 'todos tus cursos' : `el curso ${cursoFiltro}`;
+
+    if (!confirm(`¿Marcar como FALTA en "${materia}" a los estudiantes de ${textoCurso} que no tienen registro el ${fechaStr}?`)) {
+      return;
+    }
+
+    try {
+      const res = await llamarAPI('marcarFaltasPendientes', { credenciales, fechaStr, materia, cursoFiltro });
+      mostrarToast(res.mensaje);
+      mostrarBannerScan(res.mensaje, res.ok);
+    } catch (err) {
+      mostrarToast('Error: ' + err.message);
+    }
+  }
+
+  function mostrarBannerScan(texto, exito) {
+    const b = document.getElementById('scanBanner');
+    b.textContent = texto;
+    b.className = 'scan-banner ' + (exito ? 'scan-ok' : 'scan-err');
+    b.style.display = 'block';
+  }
+
+  function reproducirBeep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.12);
+    } catch (e) {}
+  }
+
+  /* ================= ESTUDIANTES Y CARNETS QR ================= */
+  async function crearNuevoEstudiante() {
+    const nombre = document.getElementById('nuevoEstNombre').value.trim();
+    const curso = document.getElementById('nuevoEstCurso').value.trim() || 'General';
+    if (!nombre) return mostrarToast('Escribe el nombre completo del estudiante.');
+
+    const btn = document.getElementById('btnCrearEst');
+    btn.disabled = true;
+    btn.textContent = 'Creando...';
+
+    try {
+      const res = await llamarAPI('agregarEstudiante', { credenciales, nombre, curso });
+      mostrarToast(res.mensaje);
+      if (res.ok) {
+        document.getElementById('nuevoEstNombre').value = '';
+        aplicarDatosIniciales(res.datos, false);
+        renderizarCarnets();
+      }
+    } catch (err) {
+      mostrarToast('Error: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '+ Agregar y Crear QR';
+    }
+  }
+
+  function renderizarCarnets() {
+    const curso = document.getElementById('filtroCursoQR').value;
+    const cont = document.getElementById('contenedorCarnets');
+    cont.innerHTML = '';
+
+    const filtrados = estudiantes.filter(e => curso === 'TODOS' || e.curso === curso);
+    if (filtrados.length === 0) {
+      cont.innerHTML = '<div class="panel">No hay estudiantes activos para mostrar.</div>';
+      return;
+    }
+
+    filtrados.forEach((e, idx) => {
+      const card = document.createElement('div');
+      card.className = 'qr-card';
+      card.innerHTML = `
+        <div class="qr-card-header">Credencial de Asistencia</div>
+        <div id="qr-canvas-${idx}" class="qr-box"></div>
+        <div class="qr-card-name">${escaparHtml(e.nombre)}</div>
+        <div class="qr-card-meta">${escaparHtml(e.curso)}</div>
+        <div class="qr-card-meta" style="margin-top:3px; font-weight:600;">${escaparHtml(e.id)}</div>
+      `;
+      cont.appendChild(card);
+
+      new QRCode(document.getElementById(`qr-canvas-${idx}`), {
+        text: e.id,
+        width: 132,
+        height: 132,
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    });
+  }
+
+  /* ================= REGISTRO MANUAL POR MATERIA ================= */
+  async function cargarAsistenciaDia() {
+    const fechaStr = document.getElementById('fechaRegistro').value;
+    const materia = document.getElementById('materiaReg').value || 'General';
+    if (!fechaStr || !credenciales) return;
+    document.getElementById('listaEstudiantes').innerHTML =
+      '<div class="loader">Cargando registros de ' + escaparHtml(materia) + '...</div>';
+
+    try {
+      const res = await llamarAPI('obtenerAsistenciaFecha', { credenciales, fechaStr, materia });
+      if (!res.ok) throw new Error(res.mensaje);
+      const registros = res.registros || {};
+      estadoActual = {};
+      estudiantes.forEach(e => {
+        estadoActual[e.id] = registros[e.id]
+          ? { ...registros[e.id] }
+          : { estado: 'Presente', observaciones: '' };
+      });
+      renderizarListaEstudiantes();
+    } catch (err) {
+      mostrarToast('Error: ' + err.message);
+    }
+  }
+
+  function renderizarListaEstudiantes() {
+    const curso = document.getElementById('filtroCursoReg').value;
+    const contenedor = document.getElementById('listaEstudiantes');
+    const filtrados = estudiantes.filter(e => curso === 'TODOS' || e.curso === curso);
+
+    if (filtrados.length === 0) {
+      contenedor.innerHTML = '<div class="panel">No hay estudiantes activos en este curso.</div>';
+      return;
+    }
+
+    contenedor.innerHTML = filtrados.map(e => {
+      const reg = estadoActual[e.id] || { estado: 'Presente', observaciones: '' };
+      return `
+        <div class="student-card">
+          <div class="student-header">
+            <span class="student-name">${escaparHtml(e.nombre)}</span>
+            <span class="student-meta">${escaparHtml(e.curso)} · ${escaparHtml(e.id)}</span>
+          </div>
+          <div class="status-group">
+            ${ESTADOS.map(st => {
+              const activo = reg.estado === st.valor ? st.clase : '';
+              return `<button type="button" class="status-pill ${activo}"
+                onclick="seleccionarEstado('${e.id}', '${st.valor}')">${st.corto}</button>`;
+            }).join('')}
+          </div>
+          <input type="text" class="obs-input" placeholder="Observaciones (opcional)..."
+            value="${escaparHtml(reg.observaciones)}"
+            oninput="actualizarObs('${e.id}', this.value)">
+        </div>
+      `;
+    }).join('');
+  }
+
+  function seleccionarEstado(id, estado) {
+    if (!estadoActual[id]) estadoActual[id] = { estado: 'Presente', observaciones: '' };
+    estadoActual[id].estado = estado;
+    renderizarListaEstudiantes();
+  }
+
+  function actualizarObs(id, texto) {
+    if (!estadoActual[id]) estadoActual[id] = { estado: 'Presente', observaciones: '' };
+    estadoActual[id].observaciones = texto;
+  }
+
+  function marcarTodosPresente() {
+    const curso = document.getElementById('filtroCursoReg').value;
+    estudiantes
+      .filter(e => curso === 'TODOS' || e.curso === curso)
+      .forEach(e => {
+        if (!estadoActual[e.id]) estadoActual[e.id] = { estado: 'Presente', observaciones: '' };
+        estadoActual[e.id].estado = 'Presente';
+      });
+    renderizarListaEstudiantes();
+    mostrarToast('Marcados como Presente. Presiona Guardar para confirmar.');
+  }
+
+  async function guardarDia() {
+    const fechaStr = document.getElementById('fechaRegistro').value;
+    const materia = document.getElementById('materiaReg').value || 'General';
+    const curso = document.getElementById('filtroCursoReg').value;
+    const filtrados = estudiantes.filter(e => curso === 'TODOS' || e.curso === curso);
+    const registros = filtrados.map(e => ({
+      id: e.id,
+      nombre: e.nombre,
+      curso: e.curso,
+      estado: (estadoActual[e.id] && estadoActual[e.id].estado) || 'Presente',
+      observaciones: (estadoActual[e.id] && estadoActual[e.id].observaciones) || ''
+    }));
+
+    const btn = document.getElementById('btnGuardar');
+    btn.disabled = true;
+    btn.textContent = 'Guardando...';
+
+    try {
+      const res = await llamarAPI('guardarAsistencia', { credenciales, fechaStr, materia, registros });
+      mostrarToast(res.mensaje);
+    } catch (err) {
+      mostrarToast('Error al guardar: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Guardar Asistencia';
+    }
+  }
+
+  /* ================= REPORTES ================= */
+  async function consultarReporte() {
+    const filtros = {
+      tipo: document.getElementById('tipoReporte').value,
+      fechaRef: document.getElementById('fechaReporte').value,
+      materia: document.getElementById('filtroMateriaRep').value,
+      curso: document.getElementById('filtroCursoRep').value,
+      idEstudiante: document.getElementById('filtroEstRep').value
+    };
+    document.getElementById('contenedorReporte').innerHTML = '<div class="loader">Generando reporte...</div>';
+
+    try {
+      const res = await llamarAPI('generarReporte', { credenciales, filtros });
+      if (!res.ok) throw new Error(res.mensaje);
+      ultimoReporte = res.reporte;
+      renderizarReporte(res.reporte, filtros.tipo);
+    } catch (err) {
+      document.getElementById('contenedorReporte').innerHTML =
+        `<div class="panel">Error: ${escaparHtml(err.message)}</div>`;
+    }
+  }
+
+  function renderizarReporte(rep, tipo) {
+    const cont = document.getElementById('contenedorReporte');
+    if (rep.resumen.length === 0) {
+      cont.innerHTML = `<div class="panel">No hay registros entre <strong>${rep.rango.inicio}</strong> y <strong>${rep.rango.fin}</strong> para los filtros elegidos.</div>`;
+      return;
+    }
+    const t = rep.totalesGlobales;
+    const badgeClase = est => est === 'Super Atraso' ? 'b-Super' : 'b-' + est;
+    const textoMateria = rep.materiaFiltro === 'TODAS' ? 'Todas las materias' : rep.materiaFiltro;
+
+    cont.innerHTML = `
+      <div class="panel">
+        <h3 style="margin:0 0 6px 0;">Reporte ${tipo.toUpperCase()} — ${escaparHtml(textoMateria)}</h3>
+        <div style="font-size:0.86rem; color:#5f6368; margin-bottom:12px;">
+          Período: <strong>${rep.rango.inicio}</strong> al <strong>${rep.rango.fin}</strong>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi"><strong style="color:var(--presente)">${t.Presente}</strong><span>Presentes</span></div>
+          <div class="kpi"><strong style="color:var(--falta)">${t.Falta}</strong><span>Faltas</span></div>
+          <div class="kpi"><strong style="color:var(--atraso)">${t.Atraso}</strong><span>Atrasos</span></div>
+          <div class="kpi"><strong style="color:var(--super)">${t['Super Atraso']}</strong><span>Super Atrasos</span></div>
+          <div class="kpi"><strong style="color:var(--licencia)">${t.Licencia}</strong><span>Licencias</span></div>
+        </div>
+
+        <h4 style="margin:14px 0 8px 0;">Resumen por Estudiante</h4>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Estudiante</th><th>Curso</th><th>Pres.</th><th>Faltas</th><th>Atr.</th><th>S. Atr.</th><th>Lic.</th><th>% Asist.</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rep.resumen.map(r => `
+                <tr>
+                  <td><strong>${escaparHtml(r.nombre)}</strong></td>
+                  <td>${escaparHtml(r.curso)}</td>
+                  <td>${r.Presente}</td><td>${r.Falta}</td><td>${r.Atraso}</td><td>${r['Super Atraso']}</td><td>${r.Licencia}</td>
+                  <td><strong>${r.porcentajeAsistencia}%</strong></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h4 style="margin:0 0 8px 0;">Detalle por Materia, Observaciones y Docente</h4>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Fecha</th><th>Materia</th><th>Estudiante</th><th>Estado</th><th>Observaciones</th><th>Docente</th></tr>
+            </thead>
+            <tbody>
+              ${rep.detalle.map(d => `
+                <tr>
+                  <td style="white-space:nowrap;">${d.fecha}</td>
+                  <td><strong>${escaparHtml(d.materia)}</strong></td>
+                  <td>${escaparHtml(d.nombre)}</td>
+                  <td><span class="badge ${badgeClase(d.estado)}">${escaparHtml(d.estado)}</span></td>
+                  <td>${escaparHtml(d.observaciones || '-')}</td>
+                  <td>${escaparHtml(d.docente || '-')}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function exportarCSV() {
+    if (!ultimoReporte || ultimoReporte.resumen.length === 0) {
+      return mostrarToast('Primero genera un reporte con datos.');
+    }
+    const filas = [['ID', 'Estudiante', 'Curso', 'Materia', 'Presentes', 'Faltas', 'Atrasos', 'Super Atrasos', 'Licencias', '% Asistencia']];
+    const mat = ultimoReporte.materiaFiltro || 'TODAS';
+    ultimoReporte.resumen.forEach(r => {
+      filas.push([r.id, r.nombre, r.curso, mat, r.Presente, r.Falta, r.Atraso, r['Super Atraso'], r.Licencia, r.porcentajeAsistencia + '%']);
+    });
+    const csv = '\uFEFF' + filas.map(f => f.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `reporte_${mat.replace(/\s+/g, '_')}_${ultimoReporte.rango.inicio}_${ultimoReporte.rango.fin}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function mostrarToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3200);
+  }
+
+  function escaparHtml(str) {
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+</script>
+</body>
+</html>
